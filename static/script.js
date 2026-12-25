@@ -14,6 +14,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let recognition = null;
     let synth = null;
 
+    // La conversation reste dans la page : chaque visiteur a la sienne.
+    const conversation = [];
+
 
     function appendMessage(message, sender) {
         const messageDiv = document.createElement('div');
@@ -55,7 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const response = await fetch('/send_message', { 
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: message })
+                body: JSON.stringify({ message: message, history: conversation.slice(-20) })
             });
 
             const data = await response.json();
@@ -63,6 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
             chatDisplayArea.removeChild(document.getElementById('loading-indicator'));
 
             if (response.ok) {
+                conversation.push({ role: 'user', text: message }, { role: 'model', text: data.response });
                 appendMessage(data.response, 'bot');
             } else {
                 appendMessage(`Erreur : ${data.error || 'Erreur inconnue'}`, 'bot');

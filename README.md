@@ -15,9 +15,11 @@ Le site d'un restaurant-traiteur, avec un assistant IA qui renseigne les clients
 
 ## Comment ça marche
 
-1. La page envoie le message à Flask (`POST /send_message`).
-2. Flask le transmet à Gemini avec des consignes fixes : le rôle de l'assistant, les horaires, les plats et le modèle de devis.
+1. La page envoie à Flask le message et les échanges précédents (`POST /send_message`).
+2. Flask les transmet à Gemini avec des consignes fixes : le rôle de l'assistant, les horaires, les plats et le modèle de devis.
 3. La réponse arrive en Markdown. La page la met en forme, puis la lit à voix haute.
+
+Chaque visiteur a sa propre conversation : elle reste dans sa page, et le serveur ne garde rien. L'assistant relit au plus les 10 derniers échanges.
 
 Les consignes se trouvent dans `SYSTEM_INSTRUCTION`, dans [`app.py`](app.py). C'est là qu'on change le menu, les prix ou la forme du devis.
 
@@ -43,9 +45,9 @@ Ouvrez ensuite http://127.0.0.1:5050. Ne mettez jamais votre clé dans le code.
 
 ## Limites connues
 
-- **Une seule conversation pour tous les visiteurs.** Elle est créée au démarrage du serveur. Avant une mise en ligne, il faut une conversation par visiteur.
 - **Les montants du devis sont calculés par l'IA.** Un vrai devis demande un calcul fait par le code, ou une relecture.
 - **Le formulaire de contact n'envoie rien** : seul le chat est relié au serveur.
+- La conversation s'efface quand on recharge la page.
 - Le restaurant, son adresse et son téléphone sont des exemples.
 - Le code demande le modèle `gemini-2.5-flash`. Google l'a arrêté le 1er décembre 2026 et [redirige ces demandes](https://ai.google.dev/gemini-api/docs/deprecations) vers `gemini-3.5-flash-lite`.
 

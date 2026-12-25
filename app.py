@@ -6,7 +6,10 @@ from google.genai.errors import APIError
 app = Flask(__name__)
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-chat = None 
+MODEL = "gemini-2.5-flash"
+MAX_HISTORY = 20      # nombre de messages précédents transmis à Gemini
+MAX_LENGTH = 8000     # nombre de caractères gardés par message
+client = None
 
 SYSTEM_INSTRUCTION = (
     "Vous êtes 'Mon Restaurant IA', un assistant de traiteur. "
@@ -36,20 +39,33 @@ if not GEMINI_API_KEY:
 else:
     try:
         client = genai.Client(api_key=GEMINI_API_KEY)
-        
-        config = genai.types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION
-        )
-
-        chat = client.chats.create(
-            model="gemini-2.5-flash",
-            config=config 
-        )
         print("INFO: Client Gemini initialisé avec succès et chatbot prêt.")
         
     except Exception as e:
         print(f"Erreur d'initialisation de l'API Gemini : {e}. Le Chatbot sera désactivé.")
-        chat = None
+        client = None
+
+
+def build_contents(history, user_message):
+    """Reconstruit la conversation d'un seul visiteur, à partir de l'historique envoyé par sa page."""
+    messages = []
+    for item in history[-MAX_HISTORY:] if isinstance(history, list) else []:
+        if not isinstance(item, dict):
+            continue
+        role, text = item.get('role'), item.get('text')
+        if role in ('user', 'model') and isinstance(text, str) and text.strip():
+            messages.append((role, text[:MAX_LENGTH]))
+
+    # Une conversation Gemini commence toujours par un message de l'utilisateur.
+    while messages and messages[0][0] == 'model':
+        messages.pop(0)
+
+    messages.append(('user', user_message))
+    return [
+        genai.types.Content(role=role, parts=[genai.types.Part(text=text)])
+        for role, text in messages
+    ]
+
 
 @app.route('/')
 def index():
@@ -60,16 +76,21 @@ def index():
 def send_message():
     """Route pour envoyer le message de l'utilisateur à Gemini."""
     
-    if chat is None:
+    if client is None:
         return jsonify({'error': 'Le service chatbot est indisponible (API non configurée).'}), 503
 
     user_message = request.json.get('message')
+    history = request.json.get('history')
 
     if not user_message:
         return jsonify({'error': 'Message manquant'}), 400
 
     try:
-        response = chat.send_message(user_message)
+        response = client.models.generate_content(
+            model=MODEL,
+            contents=build_contents(history, user_message),
+            config=genai.types.GenerateContentConfig(system_instruction=SYSTEM_INSTRUCTION)
+        )
         
         bot_response = response.text
         
